@@ -66,7 +66,7 @@ class App:
 
 
 def make_handler(app: App, allowed_hosts: set):
-    page = resources.files("smithy").joinpath("dashboard/static/index.html").read_text()
+    page = resources.files("smithy").joinpath("dashboard/static/index.html").read_text(encoding="utf-8")
     page = page.replace("__SMITHY_TOKEN__", app.token).replace("__SMITHY_VERSION__", __version__)
 
     class H(BaseHTTPRequestHandler):

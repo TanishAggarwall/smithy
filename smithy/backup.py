@@ -103,7 +103,7 @@ def list_backups(directory: Path) -> list[BackupInfo]:
     out = []
     for meta_file in directory.glob("flagsmith-*.json"):
         try:
-            meta = json.loads(meta_file.read_text())
+            meta = json.loads(meta_file.read_text(encoding="utf-8"))
         except (ValueError, OSError):
             continue
         dump = meta_file.with_suffix(".dump")
@@ -152,7 +152,7 @@ def create_backup(stack: Stack, out_dir: Optional[Path] = None, label: str = "",
         "counts_mode": COUNTS_MODE,
         "duration_s": round(time.monotonic() - t0, 2),
     }
-    dump.with_suffix(".json").write_text(json.dumps(meta, indent=2))
+    dump.with_suffix(".json").write_text(json.dumps(meta, indent=2), encoding="utf-8")
     info = BackupInfo(dump, meta)
     if keep:
         prune(out_dir, keep, log=log)
@@ -201,7 +201,7 @@ def resolve_backup(stack: Stack, ref: Optional[str], backup_dir: Optional[Path] 
     if not p.exists():
         raise ComposeError(f"Backup not found: {ref}")
     meta_file = p.with_suffix(".json")
-    meta = json.loads(meta_file.read_text()) if meta_file.exists() else {
+    meta = json.loads(meta_file.read_text(encoding="utf-8")) if meta_file.exists() else {
         "created_at": datetime.fromtimestamp(p.stat().st_mtime, timezone.utc).isoformat(), "flagsmith_version": "unknown"}
     return BackupInfo(p, meta)
 

@@ -64,7 +64,7 @@ def main():
 
     creds = d / "demo-credentials.txt"
     if creds.exists():
-        print(creds.read_text())
+        print(creds.read_text(encoding="utf-8"))
         return
 
     step("Creating the admin user")
@@ -90,7 +90,7 @@ def main():
         requests.post(api + f"/projects/{proj}/features/", headers=H, json=f).raise_for_status()
         print("   +", f["name"])
 
-    text = f"""Flagsmith demo stack ({a.version}) — keep this file private
+    text = f"""Flagsmith demo stack ({a.version}) - keep this file private
 Dashboard:              {base}
 Login:                  {a.email}
 Password:               {password}
@@ -110,9 +110,9 @@ Demo shop (from the smithy folder):
   cd examples/demo-shop && python -m http.server 5500
   open http://localhost:5500/index.html?key={prod['api_key']}&api={api}/
 """
-    creds.write_text(text)
+    creds.write_text(text, encoding="utf-8")
     gi = d / ".gitignore"
-    gi.write_text(gi.read_text() + "demo-credentials.txt\n")
+    gi.write_text(gi.read_text(encoding="utf-8") + "demo-credentials.txt\n")
     step(f"Done. Saved to {creds}")
     print(text)
 

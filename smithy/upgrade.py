@@ -26,7 +26,7 @@ class UpgradeError(RuntimeError):
 
 
 def uses_env_version(stack: Stack) -> bool:
-    return "${FLAGSMITH_VERSION" in stack.file.read_text()
+    return "${FLAGSMITH_VERSION" in stack.file.read_text(encoding="utf-8")
 
 
 def set_version(stack: Stack, tag: str) -> list[Path]:
@@ -34,16 +34,16 @@ def set_version(stack: Stack, tag: str) -> list[Path]:
     changed = []
     if uses_env_version(stack):
         env_file = stack.dir / ".env"
-        text = env_file.read_text() if env_file.exists() else ""
+        text = env_file.read_text(encoding="utf-8") if env_file.exists() else ""
         new = ENV_VERSION.sub(lambda m: m.group(1) + tag, text) if ENV_VERSION.search(text) else text + f"\nFLAGSMITH_VERSION={tag}\n"
-        env_file.write_text(new)
+        env_file.write_text(new, encoding="utf-8")
         changed.append(env_file)
     else:
-        text = stack.file.read_text()
+        text = stack.file.read_text(encoding="utf-8")
         new, n = IMAGE_LINE.subn(lambda m: f"{m.group('pre')}:{tag}{m.group('post')}", text)
         if n == 0:
             raise UpgradeError(f"No flagsmith/flagsmith image lines found in {stack.file.name}.")
-        stack.file.write_text(new)
+        stack.file.write_text(new, encoding="utf-8")
         changed.append(stack.file)
     stack.reload()
     return changed
