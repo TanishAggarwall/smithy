@@ -288,3 +288,9 @@ def test_parser_has_all_commands():
     for argv in (["doctor", "--json"], ["backup", "--keep", "3"], ["backups"], ["restore", "latest", "-y"],
                  ["upgrade", "--check"], ["upgrade", "--pin"], ["init", "x"], ["schedule"], ["dashboard", "--no-browser"]):
         assert p.parse_args(argv).func
+
+
+def test_localhost_goes_to_ipv4_but_keeps_host_header():
+    url, h = fapi._ipv4_localhost("http://localhost:8000/api/v1/flags/", {"X-Environment-Key": "k"})
+    assert url == "http://127.0.0.1:8000/api/v1/flags/" and h == {"Host": "localhost:8000", "X-Environment-Key": "k"}
+    assert fapi._ipv4_localhost("https://flags.example.com/x", {}) == ("https://flags.example.com/x", {})

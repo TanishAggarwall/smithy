@@ -49,17 +49,19 @@ def main():
     r = subprocess.run(["docker", "compose", "up", "-d"], cwd=d)
     if r.returncode:
         sys.exit("docker compose up failed. Is Docker Desktop running?")
-    base = f"http://localhost:{a.port}"
+    base = f"http://localhost:{a.port}"          # shown to the user
+    fast = f"http://127.0.0.1:{a.port}"          # used for requests: avoids Windows' slow IPv6-first localhost
     for i in range(120):
         try:
-            if requests.get(base + "/health/liveness/", timeout=3).status_code == 200:
+            if requests.get(fast + "/health/liveness/", timeout=3).status_code == 200:
                 break
         except requests.RequestException:
             pass
         time.sleep(2)
     else:
         sys.exit("Flagsmith did not come up in 4 minutes — run `smithy doctor` in the stack folder.")
-    api = base + "/api/v1"
+    api = fast + "/api/v1"
+    shown_api = base + "/api/v1"
     J = {"Content-Type": "application/json"}
 
     creds = d / "demo-credentials.txt"
@@ -97,7 +99,7 @@ Password:               {password}
 Client-side env key:    {prod['api_key']}      (Production — for the shop / browsers)
 Server-side env key:    {server_key}
 Organisation API key:   {admin_key}      (for smithy doctor --deep and seed scripts)
-SDK api URL:            {api}/
+SDK api URL:            {shown_api}/
 
 Try:
   cd {d}
@@ -108,7 +110,7 @@ Try:
   smithy dashboard
 Demo shop (from the smithy folder):
   cd examples/demo-shop && python -m http.server 5500
-  open http://localhost:5500/index.html?key={prod['api_key']}&api={api}/
+  open http://localhost:5500/index.html?key={prod['api_key']}&api={shown_api}/
 """
     creds.write_text(text, encoding="utf-8")
     gi = d / ".gitignore"

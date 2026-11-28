@@ -6,6 +6,7 @@ import re
 import time
 from dataclasses import dataclass
 from typing import Optional
+from urllib.parse import urlsplit, urlunsplit
 
 import requests
 
@@ -44,11 +45,29 @@ class HttpResult:
         return self.text.lstrip().lower().startswith(("<!doctype html", "<html"))
 
 
+def _ipv4_localhost(url: str, headers: dict) -> tuple[str, dict]:
+    """On Windows `localhost` tries IPv6 (::1) first and waits ~2 s before falling back to IPv4,
+    while Docker Desktop publishes ports on 127.0.0.1. Connect to 127.0.0.1 directly but keep
+    `Host: localhost[:port]` so DJANGO_ALLOWED_HOSTS still matches."""
+    u = urlsplit(url)
+    if u.hostname != "localhost":
+        return url, headers
+    netloc = "127.0.0.1" + (f":{u.port}" if u.port else "")
+    return urlunsplit(u._replace(netloc=netloc)), {"Host": u.netloc, **headers}
+
+
 def http(method: str, url: str, headers: Optional[dict] = None, json_body=None,
          timeout: float = DEFAULT_TIMEOUT) -> HttpResult:
     t = time.monotonic()
+    headers = headers or {}
+    fast_url, fast_headers = _ipv4_localhost(url, headers)
     try:
-        r = requests.request(method, url, headers=headers or {}, json=json_body, timeout=timeout)
+        try:
+            r = requests.request(method, fast_url, headers=fast_headers, json=json_body, timeout=timeout)
+        except requests.exceptions.ConnectionError:
+            if fast_url == url:
+                raise
+            r = requests.request(method, url, headers=headers, json=json_body, timeout=timeout)  # IPv6-only binding
     except requests.exceptions.ConnectionError as e:
         return HttpResult(0, None, "", time.monotonic() - t, f"connection refused or host unreachable ({e.__class__.__name__})")
     except requests.exceptions.Timeout:

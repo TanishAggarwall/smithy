@@ -22,7 +22,7 @@ FLAGS = [
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--api", default="http://localhost:8000")
+    ap.add_argument("--api", default="http://127.0.0.1:8000")
     ap.add_argument("--token", required=True, help="Organisation API key (Organisation settings → API Keys)")
     a = ap.parse_args()
     base = a.api.rstrip("/").removesuffix("/api/v1") + "/api/v1"

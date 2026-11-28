@@ -93,7 +93,8 @@ def render_results(results, ctx: Context) -> None:
     if not s[FAIL] and not s["healthy"]:
         verdict, colour = "Nothing could be checked", "yellow"
     console.print()
-    console.print(Panel(f"[bold {colour}]{verdict}[/]   {s[PASS]} passed · {s[WARN]} warnings · {s[FAIL]} failed · {s[SKIP]} skipped",
+    console.print(Panel(f"[bold {colour}]{verdict}[/]   {s[PASS]} passed · {s[WARN]} warning{'' if s[WARN] == 1 else 's'} · "
+                        f"{s[FAIL]} failed · {s[SKIP]} skipped",
                         border_style=colour, expand=False))
 
 

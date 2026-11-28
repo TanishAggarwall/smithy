@@ -431,7 +431,7 @@ def check_version(ctx: Context):
         cv, lv = fapi.parse_version(current), fapi.parse_version(latest)
         behind = lv[1] - cv[1] if lv[0] == cv[0] else None
         out.append(R("version.latest", "Version", "Up to date", WARN,
-                     f"Running {current}, latest is {latest}" + (f" ({behind} minor releases behind)." if behind else "."),
+                     f"Running {current}, latest is {latest}" + (f" ({behind} minor release{'s' if behind != 1 else ''} behind)." if behind else "."),
                      f"`smithy upgrade --to {latest}` backs up, upgrades, verifies, and rolls back if anything fails."))
     else:
         out.append(R("version.latest", "Version", "Up to date", PASS, f"Running {current} (latest {latest})."))
@@ -447,7 +447,7 @@ def check_backups(ctx: Context):
     items = list_backups(d)
     if not items:
         return [R("backup.recent", "Backups", "Recent backup exists", WARN,
-                  f"No Smithy backups in {d}. There is no official Flagsmith backup guide — most self-hosters have none.",
+                  f"No Smithy backups in {d}. If the database is lost or a change goes wrong, there is no way back.",
                   "Run `smithy backup` now, and schedule it daily (cron / Task Scheduler).")]
     newest = items[0]
     age_h = (datetime.now(timezone.utc) - newest.created).total_seconds() / 3600
