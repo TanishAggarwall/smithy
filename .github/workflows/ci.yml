@@ -1,0 +1,40 @@
+name: ci
+on: [push, pull_request]
+jobs:
+  unit:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+        python: ["3.9", "3.12"]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "${{ matrix.python }}" }
+      - run: pip install -e '.[test]'
+      - run: pytest tests/test_unit.py -q
+
+  e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -e '.[test]'
+      - name: Start a hardened Flagsmith with smithy init
+        run: |
+          smithy init stack --port 8000
+          cd stack && docker compose up -d
+          for i in $(seq 1 60); do curl -sf localhost:8000/health/liveness/ && break; sleep 3; done
+      - name: Create admin, org, project, environment
+        run: |
+          B=http://localhost:8000/api/v1; J='Content-Type: application/json'
+          T=$(curl -s -X POST $B/auth/users/ -H "$J" -d '{"email":"ci@example.com","password":"Ci-Passw0rd!x","re_password":"Ci-Passw0rd!x","first_name":"C","last_name":"I"}' | python -c 'import sys,json;print(json.load(sys.stdin)["key"])')
+          H="Authorization: Token $T"
+          curl -s -X POST $B/organisations/ -H "$H" -H "$J" -d '{"name":"CI"}' > /dev/null
+          curl -s -X POST $B/projects/ -H "$H" -H "$J" -d '{"name":"CI","organisation":1}' > /dev/null
+          K=$(curl -s -X POST $B/environments/ -H "$H" -H "$J" -d '{"name":"Prod","project":1}' | python -c 'import sys,json;print(json.load(sys.stdin)["api_key"])')
+          A=$(curl -s -X POST $B/organisations/1/master-api-keys/ -H "$H" -H "$J" -d '{"name":"ci","is_admin":true}' | python -c 'import sys,json;print(json.load(sys.stdin)["key"])')
+          echo "SMITHY_E2E_ENV_KEY=$K" >> $GITHUB_ENV; echo "SMITHY_E2E_ADMIN=$A" >> $GITHUB_ENV
+      - run: SMITHY_E2E_DIR=$PWD/stack pytest tests/ -v
+      - run: cd stack && smithy doctor --offline || true
