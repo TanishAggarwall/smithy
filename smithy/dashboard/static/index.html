@@ -1,0 +1,277 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Smithy — Flagsmith inspection</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22%3E%3Cpath d=%22M3 9h13l3-3h2v5h-3l-2 2v2l2 4H5l2-4v-3H3z%22 fill=%22%231D2833%22/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --paper: #EDF0F3;
+    --sheet: #F8F9FA;
+    --ink: #1D2833;
+    --ink-2: #4E5C69;
+    --rule: #CBD3DB;
+    --pass: #2E7A58;
+    --warn: #A8701A;
+    --fail: #A93434;
+    --info: #3D6A8C;
+    --focus: #2F5D86;
+    --font: "Archivo", "Segoe UI", system-ui, -apple-system, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html { background: var(--paper); color: var(--ink); font: 400 16px/1.5 var(--font); }
+  body { margin: 0; }
+  a { color: var(--focus); }
+  :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; border-radius: 3px; }
+  button, input { font: inherit; color: inherit; }
+
+  .top { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; flex-wrap: wrap;
+         padding: 1.1rem clamp(1rem, 4vw, 3rem); border-bottom: 1px solid var(--rule); }
+  .brand { font-stretch: 112%; font-weight: 750; font-size: 1.15rem; letter-spacing: -0.01em; display: flex; align-items: center; gap: .55rem; }
+  .brand svg { width: 22px; height: 22px; }
+  .target { color: var(--ink-2); font-size: .92rem; }
+  .target code { color: var(--ink); background: var(--sheet); border: 1px solid var(--rule); border-radius: 4px; padding: .05rem .35rem; }
+
+  main { display: grid; grid-template-columns: minmax(0, 1fr) 21rem; gap: clamp(1.5rem, 4vw, 3.5rem);
+         padding: clamp(1.5rem, 4vw, 3rem); max-width: 84rem; margin: 0 auto; }
+  @media (max-width: 960px) { main { grid-template-columns: 1fr; } }
+
+  /* The one bold element: the verdict */
+  .verdict { margin: 0 0 .4rem; font-stretch: 125%; font-weight: 800; letter-spacing: -0.035em;
+             font-size: clamp(2.3rem, 6vw, 4.6rem); line-height: .98; max-width: 14ch; }
+  .verdict[data-tone="fail"] { color: var(--fail); }
+  .verdict[data-tone="warn"] { color: var(--ink); }
+  .verdict[data-tone="pass"] { color: var(--pass); }
+  .tally { color: var(--ink-2); margin: 0 0 2rem; font-size: 1.02rem; }
+  .tally b { color: var(--ink); font-weight: 650; }
+  .actions { display: flex; gap: .6rem; flex-wrap: wrap; margin-bottom: 2.4rem; }
+
+  .btn { border: 1.5px solid var(--ink); background: var(--ink); color: var(--sheet); padding: .55rem 1rem;
+         border-radius: 6px; font-weight: 600; cursor: pointer; }
+  .btn.ghost { background: transparent; color: var(--ink); }
+  .btn:disabled { opacity: .55; cursor: progress; }
+  .btn:hover:not(:disabled) { background: #2C3A47; color: var(--sheet); }
+
+  section.group { margin-bottom: 2.2rem; }
+  section.group h2 { font-stretch: 80%; font-weight: 700; font-size: 1.05rem; margin: 0 0 .5rem; color: var(--ink-2); }
+  .row { display: grid; grid-template-columns: 1.4rem minmax(9rem, 15rem) minmax(0, 1fr); gap: .4rem 1rem;
+         padding: .8rem 0; border-top: 1px solid var(--rule); align-items: start; }
+  .row:last-child { border-bottom: 1px solid var(--rule); }
+  @media (max-width: 640px) {
+    .row { grid-template-columns: 1.4rem minmax(0, 1fr); }
+    .row > div:last-child { grid-column: 2; }
+    .target { overflow-wrap: anywhere; }
+  }
+  .fix code, .detail code { overflow-wrap: anywhere; }
+  .mark { width: 1.1rem; height: 1.1rem; border-radius: 50%; margin-top: .2rem; display: grid; place-items: center;
+          font-size: .7rem; font-weight: 800; color: #fff; }
+  .mark.pass { background: var(--pass); } .mark.warn { background: var(--warn); }
+  .mark.fail { background: var(--fail); } .mark.info { background: var(--info); }
+  .mark.skip { background: transparent; border: 1.5px solid var(--rule); }
+  .title { font-stretch: 85%; font-weight: 650; overflow-wrap: anywhere; min-width: 0; }
+  .row.fail .title { color: var(--fail); } .row.warn .title { color: var(--warn); }
+  .detail { color: var(--ink-2); overflow-wrap: anywhere; }
+  .fix { margin-top: .45rem; color: var(--ink); background: var(--sheet); border-left: 3px solid var(--warn);
+         padding: .5rem .75rem; border-radius: 0 6px 6px 0; }
+  .row.fail .fix { border-left-color: var(--fail); }
+  .fix code, .detail code { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-size: .86em;
+          background: #E2E7EC; padding: .05rem .3rem; border-radius: 3px; }
+  .copy { margin-left: .4rem; border: 1px solid var(--rule); background: #fff; border-radius: 4px; font-size: .78rem;
+          padding: 0 .35rem; cursor: pointer; vertical-align: 1px; }
+  .passes summary { cursor: pointer; color: var(--ink-2); padding: .4rem 0; }
+
+  aside { display: flex; flex-direction: column; gap: 2rem; }
+  .panel h3 { font-stretch: 112%; font-weight: 750; font-size: 1.15rem; margin: 0 0 .25rem; }
+  .panel p.lede { margin: 0 0 .8rem; color: var(--ink-2); font-size: .94rem; }
+  .panel { padding-top: 1rem; border-top: 3px solid var(--ink); }
+  .bk { display: grid; grid-template-columns: 1fr auto; gap: .1rem .6rem; padding: .55rem 0; border-bottom: 1px solid var(--rule); font-size: .92rem; }
+  .bk .when { font-weight: 600; } .bk .meta { color: var(--ink-2); grid-column: 1 / -1; font-size: .85rem; }
+  .bk .ver { color: var(--ink-2); }
+  .empty { color: var(--ink-2); font-size: .94rem; padding: .3rem 0 .8rem; }
+  .ver-line { font-stretch: 112%; font-weight: 700; font-size: 1.6rem; letter-spacing: -0.02em; margin: .2rem 0 .3rem; }
+  .ver-line span { color: var(--ink-2); font-weight: 500; }
+  label { display: block; font-size: .9rem; font-weight: 600; margin-bottom: .3rem; }
+  input[type=text] { width: 100%; padding: .55rem .65rem; border: 1.5px solid var(--rule); border-radius: 6px; background: #fff; }
+  .keyres { margin-top: .6rem; font-size: .92rem; }
+  .keyres .row { grid-template-columns: 1.4rem minmax(0, 1fr); }
+  .keyres .row .title { display: none; }
+  .toast { position: fixed; left: 50%; bottom: 1.5rem; transform: translateX(-50%); background: var(--ink); color: var(--sheet);
+           padding: .65rem 1.1rem; border-radius: 6px; opacity: 0; transition: opacity .2s; pointer-events: none; }
+  .toast.on { opacity: 1; }
+  .scan { height: 3px; background: linear-gradient(90deg, transparent, var(--warn), transparent); background-size: 40% 100%;
+          background-repeat: no-repeat; animation: scan 1.1s linear infinite; margin: -.2rem 0 1.4rem; visibility: hidden; }
+  .scan.on { visibility: visible; }
+  @keyframes scan { from { background-position: -40% 0; } to { background-position: 140% 0; } }
+  @media (prefers-reduced-motion: reduce) { .scan { animation: none; background: var(--warn); } .toast { transition: none; } }
+  footer { color: var(--ink-2); font-size: .85rem; padding: 0 clamp(1.5rem, 4vw, 3rem) 2rem; max-width: 84rem; margin: 0 auto; }
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h13l3-3h2v5h-3l-2 2v2l2 4H5l2-4v-3H3z" fill="#1D2833"/><path d="M12 13v3" stroke="#A8701A" stroke-width="2"/></svg>
+    Smithy
+  </div>
+  <div class="target">Inspecting <code id="api">…</code> <span id="compose"></span></div>
+</header>
+
+<main>
+  <div>
+    <h1 class="verdict" id="verdict" data-tone="">Inspecting your Flagsmith…</h1>
+    <p class="tally" id="tally">Running checks on containers, API, keys, task processor, database, security, version and backups.</p>
+    <div class="scan on" id="scan" aria-hidden="true"></div>
+    <div class="actions">
+      <button class="btn" id="rerun">Run checks again</button>
+      <button class="btn ghost" id="copyjson">Copy report as JSON</button>
+    </div>
+    <div id="findings" aria-live="polite"></div>
+  </div>
+
+  <aside>
+    <div class="panel">
+      <h3>Backups</h3>
+      <p class="lede">Verified database dumps you can restore with one command.</p>
+      <div id="backups"><div class="empty">Loading…</div></div>
+      <div class="actions" style="margin:.9rem 0 0">
+        <button class="btn" id="backup">Back up now</button>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h3>Version</h3>
+      <div id="version"><div class="empty">Checking Docker Hub…</div></div>
+    </div>
+
+    <div class="panel">
+      <h3>Test an SDK key</h3>
+      <p class="lede">Paste the key your app uses. Smithy tells you what kind it is and whether it works here.</p>
+      <form id="keyform">
+        <label for="key">Environment key</label>
+        <input type="text" id="key" autocomplete="off" spellcheck="false" placeholder="e.g. LDPY7wnt… or ser.7F5T…">
+        <div class="actions" style="margin:.7rem 0 0"><button class="btn ghost" type="submit">Test key</button></div>
+      </form>
+      <div class="keyres" id="keyres"></div>
+    </div>
+  </aside>
+</main>
+<footer>Smithy __SMITHY_VERSION__ · open-source tooling for self-hosted Flagsmith · everything here is also a CLI command: <code>smithy doctor</code>, <code>smithy backup</code>, <code>smithy upgrade</code></footer>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+const TOKEN = "__SMITHY_TOKEN__";
+const $ = (id) => document.getElementById(id);
+let lastReport = null;
+
+async function api(path, opts = {}) {
+  const r = await fetch(path, { ...opts, headers: { "X-Smithy-Token": TOKEN, "Content-Type": "application/json", ...(opts.headers || {}) } });
+  const data = await r.json();
+  if (!r.ok) throw new Error(data.error || ("HTTP " + r.status));
+  return data;
+}
+function toast(msg) { const t = $("toast"); t.textContent = msg; t.classList.add("on"); setTimeout(() => t.classList.remove("on"), 2600); }
+function esc(s) { return String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
+// turn `code` spans in check text into <code> with a copy button
+function rich(s) {
+  return esc(s).replace(/`([^`]+)`/g, (_, c) => `<code>${c}</code><button class="copy" data-copy="${c}" aria-label="Copy command">copy</button>`);
+}
+const MARK = { pass: "✓", warn: "!", fail: "×", info: "i", skip: "" };
+
+function row(r) {
+  const showFix = r.fix && (r.status === "fail" || r.status === "warn");
+  return `<div class="row ${r.status}">
+    <div class="mark ${r.status}" aria-label="${r.status}">${MARK[r.status]}</div>
+    <div class="title">${esc(r.title)}</div>
+    <div><div class="detail">${rich(r.detail)}</div>${showFix ? `<div class="fix">${rich(r.fix)}</div>` : ""}</div>
+  </div>`;
+}
+
+function renderReport(rep) {
+  lastReport = rep;
+  $("api").textContent = rep.api_url;
+  $("compose").textContent = rep.compose ? "from " + rep.compose : "";
+  const s = rep.summary;
+  const v = $("verdict");
+  if (s.fail) { v.textContent = s.fail === 1 ? "1 thing needs fixing" : `${s.fail} things need fixing`; v.dataset.tone = "fail"; }
+  else if (s.warn) { v.textContent = "Working, with " + (s.warn === 1 ? "1 warning" : s.warn + " warnings"); v.dataset.tone = "warn"; }
+  else { v.textContent = "All clear"; v.dataset.tone = "pass"; }
+  $("tally").innerHTML = `<b>${s.pass}</b> passed, <b>${s.warn}</b> warnings, <b>${s.fail}</b> failed. Problems are listed first, each with its fix.`;
+
+  const problems = rep.results.filter(r => r.status === "fail" || r.status === "warn")
+                              .sort((a, b) => (a.status === "fail" ? 0 : 1) - (b.status === "fail" ? 0 : 1));
+  const rest = rep.results.filter(r => !(r.status === "fail" || r.status === "warn"));
+  let html = "";
+  if (problems.length) {
+    html += `<section class="group"><h2>Needs attention</h2>${problems.map(row).join("")}</section>`;
+  }
+  const cats = [...new Set(rest.map(r => r.category))];
+  html += `<details class="passes" ${problems.length ? "" : "open"}><summary>${rest.length} checks that look fine</summary>` +
+    cats.map(c => `<section class="group"><h2>${esc(c)}</h2>${rest.filter(r => r.category === c).map(row).join("")}</section>`).join("") +
+    `</details>`;
+  $("findings").innerHTML = html;
+}
+
+async function runDoctor() {
+  $("rerun").disabled = true; $("scan").classList.add("on");
+  try { renderReport(await api("/api/doctor")); }
+  catch (e) { $("verdict").textContent = "Smithy couldn't run its checks"; $("verdict").dataset.tone = "fail"; $("tally").textContent = e.message; }
+  finally { $("rerun").disabled = false; $("scan").classList.remove("on"); }
+}
+
+function ago(iso) {
+  const m = Math.round((Date.now() - new Date(iso)) / 60000);
+  if (m < 1) return "just now"; if (m < 60) return m + " min ago";
+  const h = Math.round(m / 60); if (h < 48) return h + " h ago"; return Math.round(h / 24) + " days ago";
+}
+async function loadBackups() {
+  try {
+    const items = await api("/api/backups");
+    $("backups").innerHTML = items.length ? items.slice(0, 6).map(b => {
+      const c = b.counts || {};
+      return `<div class="bk"><span class="when">${ago(b.created_at)}</span><span class="ver">v${esc(b.flagsmith_version)}</span>
+        <span class="meta">${(b.size_bytes / 1024).toFixed(0)} KB · ${c.projects ?? "?"} projects · ${c.features ?? "?"} flags${b.label ? " · " + esc(b.label) : ""}</span></div>`;
+    }).join("") + (items.length > 6 ? `<div class="empty">and ${items.length - 6} older</div>` : "")
+      : `<div class="empty">No backups yet. Flagsmith has no built-in backup, so take the first one now.</div>`;
+  } catch (e) { $("backups").innerHTML = `<div class="empty">${esc(e.message)}</div>`; }
+}
+async function loadVersion() {
+  try {
+    const p = await api("/api/upgrade");
+    if (p.error) { $("version").innerHTML = `<div class="empty">${esc(p.error)}</div>`; return; }
+    const cmd = `smithy upgrade --to ${p.target}`;
+    $("version").innerHTML = `<div class="ver-line">${esc(p.current)} <span>running</span></div>` +
+      (p.needed && p.current !== p.target
+        ? `<p class="lede">${esc(p.latest)} is available. The upgrade backs up first and rolls back by itself if anything fails.</p>
+           <div class="fix">${rich("`" + cmd + "`")}</div>`
+        : p.needed
+          ? `<p class="lede">Up to date, but the image tag is "${esc(p.configured_tag)}", so a pull could change it.</p><div class="fix">${rich("`smithy upgrade --pin`")}</div>`
+          : `<p class="lede">Up to date and pinned to an exact version.</p>`);
+  } catch (e) { $("version").innerHTML = `<div class="empty">${esc(e.message)}</div>`; }
+}
+
+$("rerun").onclick = () => { runDoctor(); loadVersion(); };
+$("copyjson").onclick = async () => { if (lastReport) { await navigator.clipboard.writeText(JSON.stringify(lastReport, null, 2)); toast("Report copied"); } };
+$("backup").onclick = async (ev) => {
+  const b = ev.currentTarget; b.disabled = true; b.textContent = "Backing up…";
+  try { const r = await api("/api/backup", { method: "POST", body: "{}" }); toast("Backed up: " + r.file); await loadBackups(); runDoctor(); }
+  catch (e) { toast("Backup failed: " + e.message); }
+  finally { b.disabled = false; b.textContent = "Back up now"; }
+};
+$("keyform").onsubmit = async (ev) => {
+  ev.preventDefault();
+  const k = $("key").value.trim(); if (!k) return;
+  $("keyres").innerHTML = `<div class="empty">Testing…</div>`;
+  try { const r = await api("/api/keys", { method: "POST", body: JSON.stringify({ keys: [k] }) }); $("keyres").innerHTML = r.results.map(row).join(""); }
+  catch (e) { $("keyres").innerHTML = `<div class="empty">${esc(e.message)}</div>`; }
+};
+document.addEventListener("click", async (ev) => {
+  const c = ev.target.closest(".copy"); if (!c) return;
+  await navigator.clipboard.writeText(c.dataset.copy); toast("Copied: " + c.dataset.copy);
+});
+runDoctor(); loadBackups(); loadVersion();
+</script>
+</body>
+</html>
