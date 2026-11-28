@@ -34,6 +34,13 @@ def stack():
     return Stack(find_compose_file(DIR))
 
 
+@pytest.fixture(autouse=True)
+def healthy_before_each_test(stack):
+    """Restores and container stops restart Flagsmith; never start a test mid-restart."""
+    from smithy.backup import wait_healthy
+    assert wait_healthy(stack, timeout=180), "Flagsmith is not healthy before the test"
+
+
 def api(stack):
     return stack.api_url() + "/api/v1"
 
@@ -110,12 +117,14 @@ def test_dashboard_requires_token_and_local_host():
     p = subprocess.Popen([sys.executable, "-m", "smithy", "dashboard", "--no-browser", "--port", str(port)], cwd=DIR,
                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     try:
-        for _ in range(50):
+        page = None
+        for _ in range(100):
             try:
                 page = requests.get(f"http://127.0.0.1:{port}/", timeout=1)
                 break
             except requests.ConnectionError:
                 time.sleep(0.2)
+        assert page is not None, "dashboard did not start"
         token = page.text.split('TOKEN = "')[1].split('"')[0]
         assert requests.get(f"http://127.0.0.1:{port}/api/backups").status_code == 403
         assert requests.get(f"http://127.0.0.1:{port}/", headers={"Host": "evil.example"}).status_code == 403
