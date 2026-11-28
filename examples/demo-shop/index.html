@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kettle & Leaf — demo shop on self-hosted Flagsmith</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22%3E%3Ccircle cx=%2212%22 cy=%2212%22 r=%229%22 fill=%22%23456b3f%22/%3E%3C/svg%3E">
+<style>
+  :root { --bg: #FBF8F2; --ink: #23301F; --muted: #5F6B58; --leaf: #456B3F; --line: #E2DCCD; --card: #FFFFFF; --hot: #9B3F2B; }
+  body.dark { --bg: #161C14; --ink: #EDEFE6; --muted: #A7B19D; --leaf: #8DB97F; --line: #2D3729; --card: #1E261B; --hot: #E58B6E; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.55 Georgia, "Iowan Old Style", serif; transition: background .3s, color .3s; }
+  .banner { background: var(--hot); color: #fff; text-align: center; padding: .6rem 1rem; font: 600 15px/1.4 system-ui, sans-serif; }
+  .banner[hidden] { display: none; }
+  header { display: flex; justify-content: space-between; align-items: center; padding: 1.2rem clamp(1rem, 5vw, 4rem); border-bottom: 1px solid var(--line); }
+  .logo { font-size: 1.5rem; font-style: italic; }
+  .cart { font: 500 15px system-ui, sans-serif; color: var(--muted); }
+  main { padding: 2.5rem clamp(1rem, 5vw, 4rem); max-width: 72rem; margin: 0 auto; }
+  h1 { font-weight: 400; font-size: clamp(2rem, 4.5vw, 3.2rem); line-height: 1.1; margin: 0 0 .6rem; max-width: 18ch; }
+  .sub { color: var(--muted); margin: 0 0 2.2rem; font-size: 1.1rem; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: 1.4rem; }
+  .p { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 1.2rem; display: flex; flex-direction: column; gap: .5rem; }
+  .swatch { height: 8rem; border-radius: 6px; }
+  .p h3 { margin: .3rem 0 0; font-weight: 400; font-size: 1.25rem; }
+  .p .price { font: 600 15px system-ui, sans-serif; }
+  .p button { margin-top: auto; font: 600 15px system-ui, sans-serif; border-radius: 6px; padding: .6rem; cursor: pointer; border: 1.5px solid var(--leaf); background: transparent; color: var(--leaf); }
+  body.new-checkout .p button { background: var(--leaf); color: var(--bg); border-color: var(--leaf); }
+  .ship { margin-top: 2rem; font: 15px system-ui, sans-serif; color: var(--muted); }
+  .flags { position: fixed; right: 1rem; bottom: 1rem; width: min(22rem, calc(100vw - 2rem)); background: #1D2833; color: #E9EEF2;
+           border-radius: 10px; padding: .9rem 1rem; font: 13px/1.5 ui-monospace, Consolas, monospace; box-shadow: 0 8px 30px rgba(0,0,0,.25); }
+  .flags b { font-family: system-ui, sans-serif; font-size: 13px; }
+  .flags .st { display: flex; gap: .45rem; align-items: center; margin-bottom: .4rem; font-family: system-ui, sans-serif; }
+  .dot { width: .6rem; height: .6rem; border-radius: 50%; background: #2E7A58; }
+  .dot.bad { background: #A93434; }
+  .flags table { width: 100%; border-collapse: collapse; }
+  .flags td { padding: .1rem 0; } .flags td:last-child { text-align: right; color: #C9D4DD; }
+  .flags .on { color: #7BD3A6; } .flags .off { color: #F29A9A; }
+  .hint { margin-top: .4rem; color: #F4C77B; font-family: system-ui, sans-serif; }
+</style>
+</head>
+<body>
+<div class="banner" id="banner" hidden></div>
+<header><div class="logo">Kettle &amp; Leaf</div><div class="cart" id="cart">Cart · 0 items</div></header>
+<main>
+  <h1>Loose-leaf tea, blended in small batches.</h1>
+  <p class="sub">A demo shop whose banner, checkout button, theme and shipping offer all come from a self-hosted Flagsmith.</p>
+  <div class="grid" id="grid"></div>
+  <p class="ship" id="ship"></p>
+</main>
+
+<aside class="flags" aria-live="polite">
+  <div class="st"><span class="dot" id="dot"></span><b id="status">Connecting to Flagsmith…</b></div>
+  <table id="flagtable"></table>
+  <div class="hint" id="hint" hidden></div>
+</aside>
+
+<script src="vendor/flagsmith-10.0.0.js"></script>
+<script>
+  // Configure with URL params: ?key=<client-side environment key>&api=http://localhost:8000/api/v1/
+  const params = new URLSearchParams(location.search);
+  const API = params.get("api") || "http://localhost:8000/api/v1/";
+  const KEY = params.get("key") || localStorage.getItem("demo-shop-key") || "";
+  if (params.get("key")) localStorage.setItem("demo-shop-key", params.get("key"));
+
+  const PRODUCTS = [
+    ["Masala Chai", 420, "#B5651D"], ["Darjeeling First Flush", 690, "#C9A227"],
+    ["Kashmiri Kahwa", 540, "#7A8B3C"], ["Nilgiri Frost", 480, "#5B7F95"]];
+  // Safe defaults: what the shop shows if Flagsmith can't be reached
+  const DEFAULTS = { holiday_banner: [false, null], new_checkout: [false, null], dark_mode: [false, null], free_shipping_threshold: [true, 999] };
+  let cart = 0, lastOk = null;
+
+  const flagsmith = window.index.default;
+  const errText = (e) => (e && e.message) ? e.message : (e && e.type === "error") ? "network error: nothing answered at " + API : "request failed";
+  // the SDK keeps polling while Flagsmith is down; don't spam the console with uncaught network errors
+  window.addEventListener("unhandledrejection", (ev) => { ev.preventDefault(); status(false, "Flagsmith unreachable — using safe defaults", "Run `smithy doctor` to see why (" + errText(ev.reason) + ")"); });
+
+  function render() {
+    const f = (name) => flagsmith.hasFeature(name);
+    const v = (name) => flagsmith.getValue(name);
+    const banner = document.getElementById("banner");
+    banner.hidden = !f("holiday_banner"); banner.textContent = v("holiday_banner") || "Festive sale: 20% off all blends";
+    document.body.classList.toggle("new-checkout", f("new_checkout"));
+    document.body.classList.toggle("dark", f("dark_mode"));
+    const btn = f("new_checkout") ? "Buy now — 1-click" : "Add to cart";
+    document.getElementById("grid").innerHTML = PRODUCTS.map(([n, p, c]) =>
+      `<div class="p"><div class="swatch" style="background:${c}"></div><h3>${n}</h3><div class="price">₹${p} / 100 g</div><button>${btn}</button></div>`).join("");
+    document.querySelectorAll(".p button").forEach(b => b.onclick = () => { cart++; document.getElementById("cart").textContent = `Cart · ${cart} item${cart > 1 ? "s" : ""}`; });
+    const thr = f("free_shipping_threshold") ? Number(v("free_shipping_threshold")) : null;
+    document.getElementById("ship").textContent = thr ? `Free shipping on orders over ₹${thr}.` : "Shipping calculated at checkout.";
+    const names = ["holiday_banner", "new_checkout", "dark_mode", "free_shipping_threshold"];
+    document.getElementById("flagtable").innerHTML = names.map(n =>
+      `<tr><td>${n}</td><td><span class="${f(n) ? "on" : "off"}">${f(n) ? "on" : "off"}</span>${v(n) != null && v(n) !== "" ? " · " + String(v(n)).slice(0, 18) : ""}</td></tr>`).join("");
+  }
+
+  function status(ok, msg, hint) {
+    document.getElementById("dot").classList.toggle("bad", !ok);
+    document.getElementById("status").textContent = msg;
+    const h = document.getElementById("hint"); h.hidden = !hint; h.textContent = hint || "";
+  }
+
+  if (!KEY) {
+    status(false, "No environment key", "Open this page with ?key=<client-side environment key>");
+    flagsmith.init({ environmentID: "none", api: API, defaultFlags: Object.fromEntries(Object.entries(DEFAULTS).map(([k, [e, v]]) => [k, { enabled: e, value: v }])), preventFetch: true }).then(render);
+  } else {
+    flagsmith.init({
+      environmentID: KEY,
+      api: API,
+      cacheFlags: false,
+      defaultFlags: Object.fromEntries(Object.entries(DEFAULTS).map(([k, [e, v]]) => [k, { enabled: e, value: v }])),
+      onChange: () => { lastOk = Date.now(); render(); status(true, "Live flags from self-hosted Flagsmith", null); },
+      onError: (e) => {
+        render();
+        status(false, "Flagsmith unreachable — using safe defaults",
+               "Run `smithy doctor` to see why (" + errText(e) + ")");
+      },
+    }).catch(() => {});
+    flagsmith.startListening(3000); // poll every 3 s so toggles show up live in the demo
+  }
+  render();
+</script>
+</body>
+</html>
