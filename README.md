@@ -117,7 +117,7 @@ smithy doctor --json --offline --strict > health.json   # exit code 1 on any pro
 
 ## Testing
 
-38 automated tests (32 unit + 6 end-to-end against a real Flagsmith in Docker), plus 13 "break it on purpose" scenarios, including a real 2.294.0 → 2.295.2 upgrade and a forced failure after migrations that Smithy rolled back, and a run on a fresh Windows laptop. Full matrix and results: [docs/TESTING.md](docs/TESTING.md).
+38 automated tests (32 unit + 6 end-to-end against a real Flagsmith in Docker), plus 17 "break it on purpose" scenarios, including a real 2.294.0 → 2.295.2 upgrade and a forced failure after migrations that Smithy rolled back, and a run on a fresh Windows laptop. Full matrix and results: [docs/TESTING.md](docs/TESTING.md).
 
 ```bash
 pip install -e '.[test]'
